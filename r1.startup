@@ -1,0 +1,55 @@
+#!/bin/bash
+
+# ===== Direccionamiento estatico (iproute2) =====
+ip link set lo up
+ip link set eth0 up
+ip addr add 192.168.50.1/24 dev eth0
+ip link set eth1 up
+ip addr add 192.168.13.1/24 dev eth1
+
+# ===== Enrutamiento estatico (iproute2) =====
+ip route add 192.168.23.0/24 via 192.168.13.3
+ip route add 3.3.3.3/32 via 192.168.13.3
+
+# ===== Forwarding / reverse-path (para que linux actue como router) =====
+sysctl -w net.ipv4.ip_forward=1 >/dev/null
+sysctl -w net.ipv4.conf.all.rp_filter=0 >/dev/null
+sysctl -w net.ipv4.conf.default.rp_filter=0 >/dev/null
+sysctl -w net.ipv4.conf.eth0.rp_filter=0 >/dev/null
+sysctl -w net.ipv4.conf.eth1.rp_filter=0 >/dev/null
+
+
+# ===== Habilitar Internet (bridged interface) + DNS =====
+# Wait for DHCP on the bridged interface to install the default route.
+for i in $(seq 1 30); do
+    ip route | grep -q '^default' && break
+    sleep 1
+done
+echo "nameserver 8.8.8.8" > /etc/resolv.conf
+echo "nameserver 1.1.1.1" >> /etc/resolv.conf
+
+# ===== Instalar keepalived (VRRP) =====
+if ! command -v keepalived >/dev/null 2>&1; then
+    apt-get update
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends keepalived
+fi
+
+# ==== Configurar keepalived ====
+mkdir -p /etc/keepalived
+cat > /etc/keepalived/keepalived.conf <<'EOF'
+vrrp_instance VI_1 {
+    state MASTER             # maestro
+    interface eth0
+    virtual_router_id 1      # grupo
+    priority 150             # prioridad
+    advert_int 1
+    version 2                # VRRPv2
+    virtual_ipaddress {
+        192.168.50.254/24    # VIP
+                             # preempt activo por defecto 
+    }
+}
+EOF
+
+# ==== lanzar keepalived ====
+nohup keepalived -D -f /etc/keepalived/keepalived.conf >/var/log/keepalived.log 2>&1 &

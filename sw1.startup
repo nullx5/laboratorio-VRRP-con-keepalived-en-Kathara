@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# SW1 acts as a Layer-2 switch using a Linux bridge (iproute2).
+ip link add name br0 type bridge 2>/dev/null || true
+ip link set br0 up
+
+for port in eth0 eth1 eth2; do
+    ip link set "$port" master br0
+    ip link set "$port" up
+done

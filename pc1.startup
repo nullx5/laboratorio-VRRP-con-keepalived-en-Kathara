@@ -1,0 +1,13 @@
+#!/bin/bash
+
+# ===== Direccionaiento estatico (iproute2) =====
+ip link set lo up
+ip link set eth0 up
+ip addr add 192.168.50.10/24 dev eth0
+ip route add default via 192.168.50.254
+
+# ===== Instalacion traceroute =====
+if ! command -v traceroute >/dev/null 2>&1; then
+    apt-get update
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends traceroute
+fi
