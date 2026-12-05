@@ -63,7 +63,7 @@ Resultado esperado: `r2` pasa a MASTER y `pc1` mantiene la conectividad.
 ## Restaurar el estado inicial (preempción)
 
 ```bash
-kathara lrestart
+kathara exec r1 -- keepalived -D -f /etc/keepalived/keepalived.conf
 ```
 
 Al reiniciar, `r1` recupera la VIP por tener mayor prioridad (150 > 100).
